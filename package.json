@@ -4,7 +4,7 @@
   "description": "",
   "scripts": {
     "test": "node test.mjs",
-    "build": "node build.mjs"
+    "build": "node build.mjs --worker"
   },
   "keywords": [],
   "author": "",
