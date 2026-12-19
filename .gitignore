@@ -1,0 +1,8 @@
+node_modules/
+dist/
+*.sqlite
+*.zip
+*.pgn
+*.log
+offline.html
+__pycache__/
