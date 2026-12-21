@@ -44,16 +44,20 @@ void playerMenu(){
     char line[64];
     snprintf(line,sizeof line,"%.21s  %d/%d",matches?player.name:"PLAYERS",count?cursor+1:0,count);
     label(5,4,line,1,mint);
-    label(5,17,query.length()?query.c_str():matches?"Type opponent and/or year":"Type surname (A-Z)",1,gold);
+    label(5,17,query.length()?query.c_str():choosingYear?"Year or opponent":matches?"Type opponent":"Type surname (A-Z)",1,gold);
     int start=max(0,min(cursor-2,count-6));
     for(int i=start;i<min(count,start+6);++i){
         Player p;
         Match m;
-        if(matches){
+        if(choosingYear){
+            const auto &season=years[i];
+            if(season.year>0)snprintf(line,sizeof line,"%4u                 %5u games",season.year,season.length);
+            else snprintf(line,sizeof line,"%-20s %5u games",season.year<0?"All years":"Undated",season.length);
+        }else if(matches){
             if(!matchAt(i,m)||!get(m.opponent,p)){error=true;break;}
             snprintf(line,sizeof line,"%4d %c vs %.26s",m.year,m.position>>31?'B':'W',p.name);
         }else{
-            if(!get(first+i,p)){error=true;break;}
+            if(!get(playerRow(i),p)){error=true;break;}
             snprintf(line,sizeof line,"%-28.28s %5u",p.name,p.count);
         }
         int y=32+(i-start)*14;
@@ -62,7 +66,7 @@ void playerMenu(){
     }
     if(error)label(5,40,"Check CPPlayers.idx and books",1,gold);
     else if(!count)label(5,40,"No matches. Del to edit",1,muted);
-    label(5,122,"; . move  , / page  Enter open  ` back",1,muted);
+    label(5,122,"; . move  , / page  Del edit  ` back",1,muted);
 }
 
 void menu() {
@@ -403,7 +407,7 @@ void loop() {
     if (kb.isChange() && kb.isPressed()) {
         auto &state = kb.keysState();
         if (state.enter) key(panel!=Closed?'\n':KEY_ENTER);
-        else if (state.del && panel!=Closed) key('\b');
+        else if (state.del && (panel!=Closed || (library && players::active))) key('\b');
         else if (state.space) key(' ');
         else if (!state.word.empty()) key(state.word.front());
     }

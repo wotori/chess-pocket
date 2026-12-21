@@ -9,7 +9,13 @@ static_assert(sizeof(Player)==40 && sizeof(Match)==8,"CPP1 layout");
 File indexFile;
 int total=0,first=0,count=0,cursor=0,savedCursor=0;
 bool active=false,matches=false,error=false;
-String query,previous;
+String query,previous,yearQuery;
+struct Season {int year; uint16_t length;};
+std::vector<Season> years;
+bool choosingYear=false;
+int yearCursor=0,selectedYear=-1;
+int suggestion=-1;
+int playerRow(int i){return suggestion<0?first+i:i==0?suggestion:first+i-1;}
 Player player;
 std::vector<uint16_t> filtered;
 bool readAt(uint32_t offset,void *out,size_t bytes){
@@ -42,9 +48,14 @@ void filter(){
         else name+=c;
     }
     name.trim();
+    suggestion=-1;
+    if(!matches && (name.equalsIgnoreCase("fish")||name.equalsIgnoreCase("fishe")||name.equalsIgnoreCase("fisher")))
+        suggestion=bound("Fischer");
     first=bound(name);
     int end=bound(name+"~");
-    if(!matches){count=end-first;return;}
+    if(!matches){count=end-first+(suggestion>=0);return;}
+    years.clear();
+    if(choosingYear && !year.length())years.push_back({-1,0});
     filtered.clear();
     filtered.reserve(player.count);
     Match batch[128];
@@ -54,14 +65,25 @@ void filter(){
         if(indexFile.read((uint8_t*)batch,n*8)!=n*8){error=true;return;}
         for(int j=0;j<n;++j){
             const auto &m=batch[j];
-            if(m.opponent>=first && m.opponent<end &&
-               (!year.length() || String(m.year).startsWith(year)))filtered.push_back(i+j);
+            int row=i+j;
+            if(!choosingYear && selectedYear>=0 && m.year!=selectedYear)continue;
+            if(m.opponent<first || m.opponent>=end ||
+                (year.length() && !String(m.year).startsWith(year)))continue;
+            if(choosingYear){
+                if(years.empty() || years.back().year!=m.year)
+                    years.push_back({m.year,0});
+                years.back().length++;
+            }
+            filtered.push_back(row);
         }
     }
-    count=filtered.size();
+    if(choosingYear && !year.length() && filtered.size()){
+        years[0].length=filtered.size();
+    }
+    count=filtered.empty()?0:choosingYear?years.size():filtered.size();
 }
 void begin(){
-    active=true;matches=false;query="";count=cursor=total=0;
+    active=true;suggestion=-1;choosingYear=false;matches=false;query="";count=cursor=total=0;
     indexFile=SD.open("/chess/CPPlayers.idx");
     uint32_t header[2];
     error=!indexFile || !readAt(0,header,8) || memcmp(header,"CPP1",4) || header[1]!=8555;
@@ -72,19 +94,31 @@ void close(){
     active=false;
     indexFile.close();
     std::vector<uint16_t>().swap(filtered);
+    std::vector<Season>().swap(years);
 }
 // Returns a stable catalog ID only when Enter opens a verified game.
 int key(char k){
     if(k=='`'||k==27){
         if(!matches){close();return 0;}
-        matches=false;query=previous;filter();cursor=savedCursor;
+        if(!choosingYear){
+            choosingYear=true;query=yearQuery;filter();cursor=yearCursor;
+            return 0;
+        }
+        choosingYear=false;matches=false;query=previous;filter();cursor=savedCursor;
         return 0;
     }
     if(!total)return 0;
     if(k==KEY_ENTER && count){
         if(!matches){
-            if(!get(first+cursor,player)){error=true;return 0;}
-            previous=query;savedCursor=cursor;matches=true;query="";filter();
+            if(!get(playerRow(cursor),player)){error=true;return 0;}
+            previous=query;savedCursor=cursor;matches=true;choosingYear=true;query="";filter();
+        }else if(choosingYear){
+            auto season=years[cursor];
+            yearQuery=query;yearCursor=cursor;choosingYear=false;
+            selectedYear=season.year;
+            String opponent;
+            for(char c:query)if(!isdigit(c))opponent+=c;
+            query=opponent;query.trim();filter();
         }else{
             Match m;
             if(matchAt(cursor,m)){
@@ -97,9 +131,9 @@ int key(char k){
     }else if(k==';'||k=='.'||k==','||k=='/'){
         int delta=k==';'?-1:k=='.'?1:k==','?-6:6;
         cursor=max(0,min(count-1,cursor+delta));
-    }else if(k=='\b'){
+    }else if(k=='\b' || k==127){
         if(query.length()){query.remove(query.length()-1);filter();}
-        else return key('`');
+        // An empty query stays on the current level.
     }else if(query.length()<30 && (isalpha(k)||k==' '||k=='-'||k==39||(matches&&isdigit(k)))){
         query+=k;filter();
     }

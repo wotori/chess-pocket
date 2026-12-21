@@ -25,7 +25,14 @@ static_assert(sizeof(Entry)==48 && sizeof(Move)==12, "CGB1 layout");
 
 void begin() {
     SPI.begin(40,39,14,12);
-    if (!SD.begin(12,SPI,16000000)) return;
+    // Some cards need more time after a warm reset.
+    if (!SD.begin(12,SPI,16000000)) {
+        SD.end();
+        SPI.end();
+        delay(350);
+        SPI.begin(40,39,14,12);
+        if (!SD.begin(12,SPI,4000000)) return;
+    }
     File folder = SD.open("/chess");
     if (!folder || !folder.isDirectory()) return;
     while (size < capacity) {
