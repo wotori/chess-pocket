@@ -19,7 +19,7 @@ export async function pairDevice(ctx: Context) {
   if (!user) return fail(401);
   const token = random();
   await (await saveAccess(token, user, "device", 90 * 86400)).run();
-  return json({ token });
+  return json({ token, owner: user.owner });
 }
 
 export async function devices(ctx: Context, user: Person) {

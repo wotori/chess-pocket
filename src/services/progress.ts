@@ -44,12 +44,43 @@ export function record(
   notify("Сохранение…");
   user.queue = user.queue
     .then(async () => {
-      const saved = await api<Revision>("study", user.session, {
-        ...item,
-        updated: user.byGame.get(game)?.updated,
-      });
+      const key = "chess-pocket:study:" + user.owner + ":" + game;
+      item.updated = user.byGame.get(game)?.updated;
+      try {
+        localStorage.setItem(key, JSON.stringify(item));
+      } catch {}
+      const saved = await api<Revision>("study", user.session, item);
+      try {
+        if (localStorage.getItem(key) === JSON.stringify(item))
+          localStorage.removeItem(key);
+      } catch {}
       user.byGame.set(game, { ...saved, game, ply, total });
       notify("Сохранено");
     })
     .catch((e) => notify(e.message));
+}
+
+// Keep interrupted saves under the immutable profile ID, never the display name.
+export function retryPositions(user: User, notify: Notify) {
+  const prefix = "chess-pocket:study:" + user.owner + ":";
+  user.queue = user.queue
+    .then(async () => {
+      for (const key of Object.keys(localStorage).filter((k) =>
+        k.startsWith(prefix),
+      )) {
+        const value = localStorage.getItem(key);
+        if (!value) continue;
+        try {
+          const item: Study = JSON.parse(value);
+          const saved = await api<Revision>("study", user.session, item);
+          const { game, ply, total } = item;
+          user.byGame.set(game, { ...saved, game, ply, total });
+          if (localStorage.getItem(key) === value) localStorage.removeItem(key);
+          notify("Сохранено");
+        } catch (e) {
+          notify(e instanceof Error ? e.message : "Ошибка синхронизации");
+        }
+      }
+    })
+    .catch(() => notify("Нет доступа к локальному хранилищу"));
 }

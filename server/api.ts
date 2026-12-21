@@ -1,9 +1,14 @@
+import { publish } from "./education.ts";
 import { origin } from "../shared/protocol.ts";
 import { context, fail, type Database } from "./context.ts";
 import { authorize, authenticate } from "./routes/auth.ts";
 import { devices, pairDevice } from "./routes/devices.ts";
 import { progress } from "./routes/progress.ts";
-export async function api(request: Request, db: Database) {
+export async function api(
+  request: Request,
+  db: Database,
+  defer?: (task: Promise<void>) => void,
+) {
   const ctx = context(request, db);
   const { url, path, get } = ctx;
   if (url.origin !== origin) return fail(403);
@@ -21,8 +26,21 @@ export async function api(request: Request, db: Database) {
   if (!get && path === "/api/device/pair") return pairDevice(ctx);
   const auth = await authenticate(ctx, device);
   if (auth instanceof Response) return auth;
-  return (
+  const res =
     (await devices(ctx, auth.user)) ??
-    progress(ctx, auth.user, auth.hash, device)
-  );
+    (await progress(ctx, auth.user, auth.hash, device));
+  if (
+    res.ok &&
+    (path === "/api/me" ||
+      path.endsWith("/favorites") ||
+      path.endsWith("/study") ||
+      path.endsWith("/catalog"))
+  ) {
+    const task = publish(ctx, auth.user.owner, !get).catch(() => {
+      console.warn("Chess summary pending");
+    });
+    if (defer) defer(task);
+    else await task;
+  }
+  return res;
 }

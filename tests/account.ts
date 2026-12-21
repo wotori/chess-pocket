@@ -72,7 +72,35 @@ assert.equal(
 );
 assert.equal((await call("device/study", device, last)).status, 409);
 assert.equal((await (await call("me", a)).json()).progress[0].completed, 1);
+const fav = { game: 79921, active: true };
+assert.equal((await call("device/favorites", device, fav)).status, 200);
+assert.equal((await call("device/favorites", device, fav)).status, 200);
+assert.deepEqual((await (await call("me", a)).json()).favorites, [79921]);
+assert.deepEqual((await (await call("me", b)).json()).favorites, []);
+assert.equal(
+  (await call("favorites", a, { ...fav, active: false })).status,
+  200,
+);
+assert.deepEqual(
+  (await (await call("device/favorites", device)).json()).favorites,
+  [],
+);
+assert.equal(
+  (await call("device/favorites", device, { ...fav, game: 0 })).status,
+  400,
+);
+assert.equal(
+  (await call("device/catalog", device, { ...save, game: 2, ply: 2 })).status,
+  200,
+);
+assert.equal(
+  (await (await call("device/catalog", device, { ...save, game: 2 })).json())
+    .ply,
+  2,
+);
+assert.equal((await (await call("me", a)).json()).progress.length, 2);
 await call("revoke", a, {});
+assert.equal((await call("device/favorites", device, fav)).status, 401);
 assert.equal((await call("device/latest", device)).status, 401);
 await call("logout", a, {});
 assert.equal((await call("me", a)).status, 401);

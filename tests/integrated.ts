@@ -40,10 +40,12 @@ try {
   const p = await browser.newPage();
   p.setDefaultTimeout(15000);
   p.on("pageerror", console.error);
+  let disconnected = false;
   await p.route("**/*", async (r) => {
     const req = r.request(),
       path = new URL(req.url()).pathname;
     if (path.startsWith("/api/")) {
+      if (disconnected && path === "/api/favorites") return r.abort();
       const res = await call(
         path.slice(5),
         { Cookie, "X-Session": req.headers()["x-session"] || "" },
@@ -70,6 +72,28 @@ try {
   const device = { Authorization: "Bearer " + token };
   const game = await (await call("device/latest", device)).json();
   assert.equal(game.ply, 1);
+  disconnected = true;
+  await p.getByText("☆ В избранное").click();
+  await p.waitForFunction(() =>
+    Object.keys(localStorage).some(
+      (k) => k.endsWith(":pending") && localStorage.getItem(k) !== "{}",
+    ),
+  );
+  await p
+    .getByText("Нет связи. Повторим синхронизацию автоматически.")
+    .waitFor();
+  disconnected = false;
+  await p.evaluate(() => window.dispatchEvent(new Event("online")));
+  await p.waitForFunction(() =>
+    Object.keys(localStorage).some(
+      (k) => k.endsWith(":pending") && localStorage.getItem(k) === "{}",
+    ),
+  );
+  assert.deepEqual(
+    (await (await call("device/favorites", device)).json()).favorites,
+    [game.game],
+  );
+  await call("device/favorites", device, { game: game.game, active: false });
   assert.equal(Buffer.from(game.moves, "base64").length, game.total * 12);
   if (process.env.GAME_BIN)
     writeFileSync(process.env.GAME_BIN, Buffer.from(game.moves, "base64"));
@@ -81,6 +105,7 @@ try {
   assert.equal(res.status, 200);
   await p.reload();
   await p.getByText(loginName).waitFor();
+  await p.getByText("★ Избранное (0)").waitFor();
   assert.match(await p.locator(".move").innerText(), /3 \/ /);
   console.log(
     "PASS FastAPI PKCE → React → SQLite → device → React",

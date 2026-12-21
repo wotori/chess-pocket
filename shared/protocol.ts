@@ -8,6 +8,8 @@ export interface Progress {
   completed: number;
 }
 export interface Me {
+  owner: string;
+  favorites: number[];
   name: string;
   session: string;
   progress: Progress[];

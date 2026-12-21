@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { retryPositions } from "./services/progress";
+import { useEffect, useState } from "react";
 import { Profile } from "./components/Profile";
 import { GamePlayer } from "./components/GamePlayer";
 import { GameLibrary } from "./components/GameLibrary";
@@ -17,7 +18,14 @@ export function App({
   user: User | null;
 }) {
   const [status, notify] = useState("");
-  const library = useLibrary(rows, user?.name);
+  useEffect(() => {
+    if (!user) return;
+    const retry = () => retryPositions(user, notify);
+    retry();
+    window.addEventListener("online", retry);
+    return () => window.removeEventListener("online", retry);
+  }, [user]);
+  const library = useLibrary(rows, user);
   const { row } = library;
   return (
     <>

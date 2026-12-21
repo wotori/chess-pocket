@@ -292,3 +292,39 @@ input[type="range"] {
   width: 100%;
   text-align: left;
 }
+.players {
+  margin-bottom: 16px;
+}
+.players input {
+  width: 100%;
+  margin-top: 12px;
+  padding: 12px;
+}
+.alphabet,
+.names {
+  display: grid;
+  gap: 4px;
+  margin: 10px 0;
+}
+.alphabet {
+  grid-template-columns: repeat(13, minmax(0, 1fr));
+}
+.alphabet button {
+  padding: 7px 0;
+  font-size: 14px;
+}
+.names {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.names button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 5px;
+  padding: 9px;
+  font-size: 14px;
+  text-align: left;
+}
+.names span {
+  overflow-wrap: anywhere;
+}

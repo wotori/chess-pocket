@@ -7,9 +7,18 @@ interface Environment {
   ASSETS?: { fetch(request: Request): Promise<Response> };
 }
 export default {
-  async fetch(request: Request, env: Environment) {
+  async fetch(
+    request: Request,
+    env: Environment,
+    ctx?: { waitUntil(task: Promise<void>): void },
+  ) {
     const path = new URL(request.url).pathname;
-    if (path.startsWith("/api/")) return api(request, env.DB);
+    if (path.startsWith("/api/"))
+      return api(
+        request,
+        env.DB,
+        ctx ? (task) => ctx.waitUntil(task) : undefined,
+      );
     if (path === "/" || path === "/index.html")
       return new Response(PAGE_HTML, {
         headers: { "Content-Type": "text/html;charset=UTF-8" },

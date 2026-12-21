@@ -1,7 +1,9 @@
+import { useFavorites } from "./useFavorites";
+import type { User } from "../types";
 import { useState, useMemo } from "react";
 import type { GameRow } from "../types";
 export const PAGE_SIZE = 12;
-const aliases: Record<string, string> = {
+export const aliases: Record<string, string> = {
   фишер: "fischer",
   спасский: "spassky",
   карлсен: "carlsen",
@@ -18,7 +20,7 @@ const aliases: Record<string, string> = {
   непомнящий: "nepomniachtchi",
   смыслов: "smyslov",
   широв: "shirov",
-  корчной: "korchnoi",
+  корчной: "kortschnoj",
   бронштейн: "bronstein",
   петросян: "petrosian",
   полгар: "polgar",
@@ -29,38 +31,32 @@ const aliases: Record<string, string> = {
   ласкер: "lasker",
   дин: "ding",
 };
-export function useLibrary(rows: GameRow[], owner = "guest") {
-  const key = "chess-pocket:favorites:" + owner;
-  const [favorites, setFavorites] = useState<Set<number>>(() => {
-    try {
-      const saved = JSON.parse(localStorage.getItem(key) || "[]");
-      return new Set(
-        Array.isArray(saved) ? saved.filter(Number.isSafeInteger) : [],
-      );
-    } catch {
-      return new Set();
-    }
-  });
+export function useLibrary(rows: GameRow[], user: User | null) {
+  const { favorites, toggle, saveError, notice } = useFavorites(user);
   const [onlyFavorites, filterFavorites] = useState(false);
-  const [saveError, setSaveError] = useState(false);
   function toggleFavorite(game: number) {
-    const next = new Set(favorites);
-    if (next.has(game)) next.delete(game);
-    else next.add(game);
-    try {
-      localStorage.setItem(key, JSON.stringify([...next]));
-      setSaveError(false);
-    } catch {
-      setSaveError(true);
-    }
-    setFavorites(next);
+    toggle(game);
     if (onlyFavorites && portion.length === 1 && page) turn(page - 1);
+  }
+  const [player, setPlayer] = useState("");
+  const names = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const { white, black } of rows) {
+      counts.set(white, (counts.get(white) || 0) + 1);
+      if (white !== black) counts.set(black, (counts.get(black) || 0) + 1);
+    }
+    const collator = new Intl.Collator("en");
+    return [...counts].sort(([a], [b]) => collator.compare(a, b));
+  }, [rows]);
+  function choose(name: string) {
+    reset();
+    setPlayer(name);
   }
   const [q, query] = useState(""),
     [lo, from] = useState(""),
     [hi, to] = useState(""),
     [asc, sort] = useState(false),
-    [page, turn] = useState(0),
+    [requestedPage, turn] = useState(0),
     [id, pick] = useState<number | null>(null);
   const list = useMemo(() => {
     const words = q
@@ -70,20 +66,30 @@ export function useLibrary(rows: GameRow[], owner = "guest") {
       .map((x) => aliases[x] || x);
     const filtered = rows.filter(
       (r) =>
+        (!player || r.white === player || r.black === player) &&
         (!onlyFavorites || favorites.has(r.id)) &&
         (!lo || +r.day.slice(0, 4) >= +lo) &&
         (!hi || (r.day && +r.day.slice(0, 4) <= +hi)) &&
-        words.every((x) => r.search.includes(x)),
+        words.every((x) =>
+          player
+            ? (r.white === player ? r.black : r.white).toLowerCase().includes(x)
+            : r.search.includes(x),
+        ),
     );
     if (asc)
       filtered.sort((a, b) =>
         a.day && b.day ? a.day.localeCompare(b.day) : +!!b.day - +!!a.day,
       );
     return filtered;
-  }, [rows, q, lo, hi, asc, onlyFavorites, favorites]);
+  }, [rows, q, lo, hi, asc, onlyFavorites, favorites, player]);
+  const page = Math.min(
+    requestedPage,
+    Math.max(0, Math.ceil(list.length / PAGE_SIZE) - 1),
+  );
   const portion = list.slice(page * PAGE_SIZE, page * PAGE_SIZE + PAGE_SIZE),
     row = portion.find((r) => r.id === id) || portion[0];
   function reset() {
+    setPlayer("");
     filterFavorites(false);
     query("");
     from("");
@@ -100,6 +106,9 @@ export function useLibrary(rows: GameRow[], owner = "guest") {
     );
   }
   return {
+    names,
+    player,
+    choose,
     q,
     lo,
     hi,
@@ -121,5 +130,6 @@ export function useLibrary(rows: GameRow[], owner = "guest") {
     filterFavorites,
     toggleFavorite,
     saveError,
+    notice,
   };
 }

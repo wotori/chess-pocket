@@ -4,6 +4,7 @@ import type { Database } from "../server/context.ts";
 import { api } from "../server/api.ts";
 const sql = new DatabaseSync(":memory:");
 sql.exec(readFileSync("drizzle/0000_chess.sql", "utf8"));
+sql.exec(readFileSync("drizzle/0001_favorites.sql", "utf8"));
 export const db: Database = {
   prepare(q: string) {
     return {

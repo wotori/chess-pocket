@@ -1,8 +1,12 @@
+import { Players } from "./Players";
 import { formatDate as date } from "../types";
 const fmt = (n: number) => n.toLocaleString("ru");
 import { PAGE_SIZE, type useLibrary } from "../hooks/useLibrary";
 type Props = ReturnType<typeof useLibrary>;
 export function GameLibrary({
+  names,
+  player,
+  choose,
   q,
   lo,
   hi,
@@ -22,13 +26,15 @@ export function GameLibrary({
   onlyFavorites,
   filterFavorites,
   saveError,
+  notice,
 }: Props) {
   return (
     <>
+      <Players names={names} player={player} choose={choose} />
       <div className="search">
         <input
           type="search"
-          placeholder="Игроки или турнир"
+          placeholder={player ? "Соперник" : "Игроки или турнир"}
           aria-label="Поиск"
           value={q}
           onChange={(e) => {
@@ -80,6 +86,7 @@ export function GameLibrary({
         </button>
         <button onClick={reset}>Сбросить</button>
       </div>
+      {notice && <p role="status">{notice}</p>}
       {saveError && (
         <p role="alert">
           Избранное доступно только до закрытия страницы. Проверьте настройки

@@ -27,7 +27,7 @@ p/SgguMh1YQdc4acLa/KNJvxn7kjNuK8YAOdgLOaVsjh4rsUecrNIdSUtUlD
 -----END CERTIFICATE-----
 )PEM";
 Preferences prefs;
-String ssid,password,token;
+String ssid,password,token,owner;
 uint32_t id;
 uint64_t revision;
 int original;
@@ -35,6 +35,7 @@ int original;
 void begin() {
     prefs.begin("chess-pocket",false);
     token=prefs.getString("token","");
+    owner=prefs.getString("owner","");
     ssid=prefs.getString("ssid","");
     password=prefs.getString("pass","");
     Preferences saved;
@@ -98,6 +99,7 @@ const char *request(const char *path, JsonDocument &response, const String &body
     const char *error=nullptr;
     if(status==401)error="Expired code or access. Pair again";
     else if(status==404)error="Study a game on the website first";
+    else if(status==422)error="Favorites full (256)";
     else if(status==409)error="Newer progress online. Reload";
     else if(status!=200)error="Network error. Retry";
     else if(http.getSize()>12000 || deserializeJson(response,http.getStream(),DeserializationOption::NestingLimit(2)))error="Invalid data";
@@ -115,6 +117,8 @@ const char *pair(String code) {
     String key=result["token"]|"";
     if(key.length()!=43 || prefs.putString("token",key)!=43)return "Could not store access";
     token=key;
+    owner=result["owner"]|"";
+    prefs.putString("owner",owner);
     return nullptr;
 }
 

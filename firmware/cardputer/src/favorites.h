@@ -11,6 +11,7 @@ constexpr int limit = 256;
 struct Item { uint64_t id; char title[40]; };
 Item list[limit];
 int count = 0;
+String directory="/cp-favorites";
 
 uint64_t identity(const Game &g) {
     uint64_t hash = 14695981039346656037ULL;
@@ -29,9 +30,9 @@ int find(uint64_t id) {
 }
 
 String path(uint64_t id) {
-    char name[48];
-    snprintf(name,sizeof name,"/cp-favorites/%016llx.fav",(unsigned long long)id);
-    return name;
+    char name[32];
+    snprintf(name,sizeof name,"/%016llx.fav",(unsigned long long)id);
+    return directory+name;
 }
 
 bool header(File &f, Header &h) {
@@ -46,8 +47,9 @@ void remember(uint64_t id, const char *title) {
 }
 
 void begin() {
-    if (!SD.cardType() || !SD.exists("/cp-favorites")) return;
-    File dir=SD.open("/cp-favorites");
+    count=0;
+    if (!SD.cardType() || !SD.exists(directory)) return;
+    File dir=SD.open(directory);
     while (dir && count<limit) {
         File f=dir.openNextFile();
         if (!f) break;
@@ -64,12 +66,12 @@ bool load(int index) {
     if (!header(f,h)) return false;
     size_t bytes=h.count*sizeof(card::Move);
     return f.read((uint8_t*)card::raw,bytes)==bytes &&
-        card::decode(h.title,h.result,h.count) && identity(card::game)==list[index].id;
+        card::decode(h.title,h.result,h.count) && (list[index].id<=79921 || identity(card::game)==list[index].id);
 }
 
-const char *toggle(const Game &g) {
+const char *toggle(const Game &g,uint64_t gameId=0) {
     if (!SD.cardType()) return "Insert SD";
-    uint64_t id=identity(g);
+    uint64_t id=gameId?gameId:identity(g);
     String name=path(id);
     int index=find(id);
     if (index>=0) {
@@ -79,7 +81,7 @@ const char *toggle(const Game &g) {
         return nullptr;
     }
     if (count>=limit) return "Full (256)";
-    if (!SD.exists("/cp-favorites") && !SD.mkdir("/cp-favorites")) return "SD error";
+    if (!SD.exists(directory) && !SD.mkdir(directory)) return "SD error";
     if (SD.exists(name)) return "File exists";
     String tmp=name+".tmp";
     File f=SD.open(tmp,FILE_WRITE);

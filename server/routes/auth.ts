@@ -59,7 +59,7 @@ export async function authorize(ctx: Context) {
       signal: AbortSignal.timeout(12000),
     });
     if (!response.ok) return redirect("/?login=failed", cookie("flow", "", 0));
-    const { id, name } = await response.json();
+    const { id, name, chess_sync } = await response.json();
     if (
       !/^[a-f0-9-]{36}$/i.test(id) ||
       typeof name !== "string" ||
@@ -74,6 +74,17 @@ export async function authorize(ctx: Context) {
         now,
         await digest(read("session")),
       ),
+      ...(validKey(chess_sync)
+        ? [
+            sql(
+              `INSERT INTO education_export(owner,capability,revision) VALUES(?,?,?)
+        ON CONFLICT(owner) DO UPDATE SET capability=excluded.capability,revision=max(education_export.revision+1,excluded.revision),sent=0`,
+              id,
+              chess_sync,
+              now,
+            ),
+          ]
+        : []),
       await saveAccess(key, { owner: id, name }, "web", age),
     ]);
     return redirect("/", cookie("flow", "", 0), cookie("session", key, age));
