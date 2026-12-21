@@ -24,6 +24,7 @@ npm run offline
 | `src/services/` | Чтение SQLite, вход, синхронизация и формат ходов Cardputer |
 | `server/routes/` | Авторизация, API прогресса и устройств |
 | `shared/protocol.ts` | Общие типы TypeScript и адрес приложения |
+| [firmware/cardputer/](firmware/cardputer/) | Прошивка M5Stack Cardputer на C++ и инструменты для microSD |
 | `data/` | Архив SQLite, реестр ID, контрольные суммы и [источники](data/SOURCES.md) |
 | `scripts/` | Сборка на TypeScript и импорт PGN на Python |
 | `drizzle/` | Миграции серверной базы D1 |
@@ -36,6 +37,16 @@ npm run offline
 В архиве 79 921 запись из 27 подборок [PGN Mentor](https://www.pgnmentor.com/files.html), 1848–2026. Сохранены факты о партиях и главная линия без комментариев и вариантов. Совпадения по дате, фамилиям, результату и ходам объединены. Для матчевых партий в Рейкьявике уточнены [даты начала](https://en.wikipedia.org/wiki/World_Chess_Championship_1972). Поле games.day хранит YYYY-MM-DD, YYYY-MM, YYYY или пустую строку. Сортировка лексикографическая, записи без года идут в конце. Поиск по латинским фамилиям поддерживает несколько слов и русские псевдонимы ключевых игроков.
 
 MIT распространяется на код проекта. Условия зависимостей приведены в NOTICES. Лицензия на код не распространяется на данные сторонних источников.
+
+## Прошивка M5Stack Cardputer
+
+В репозитории есть [проект PlatformIO](firmware/cardputer/) с 20 встроенными партиями, чтением microSD и синхронизацией по Wi-Fi. Из корня репозитория выполните
+
+```sh
+pio run -d firmware/cardputer
+```
+
+Результат сборки — `firmware/cardputer/.pio/build/chess/firmware.bin`. [Загрузка на устройство, управление, подготовка карты и тесты](firmware/cardputer/README.md). Для веб-версии устанавливать PlatformIO не требуется.
 
 ## Образовательный профиль и Cardputer
 
