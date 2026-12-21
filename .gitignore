@@ -6,3 +6,5 @@ dist/
 *.log
 offline.html
 __pycache__/
+
+.ruff_cache/

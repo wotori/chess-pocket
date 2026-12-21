@@ -1,10 +1,14 @@
 {
   "name": "chess-pocket",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "",
   "scripts": {
-    "test": "node test.mjs",
-    "build": "node build.mjs --worker"
+    "test": "npm run typecheck && node --experimental-strip-types tests/account.ts && python3 -m unittest discover -s tests",
+    "build": "npm run typecheck && node --experimental-strip-types scripts/build.ts --worker",
+    "typecheck": "tsc",
+    "offline": "node --experimental-strip-types scripts/build.ts --offline",
+    "browser": "node --experimental-strip-types tests/browser.ts",
+    "integration": "node --experimental-strip-types tests/integrated.ts"
   },
   "keywords": [],
   "author": "",
@@ -16,5 +20,17 @@
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "sql.js": "^1.17.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.8",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@types/sql.js": "^1.16.1",
+    "prettier": "^3.10.3",
+    "typescript": "5.9"
+  },
+  "type": "module",
+  "engines": {
+    "node": ">=22.13.0"
   }
 }

@@ -1,0 +1,135 @@
+import { formatDate as date } from "../types";
+const fmt = (n: number) => n.toLocaleString("ru");
+import { PAGE_SIZE, type useLibrary } from "../hooks/useLibrary";
+type Props = ReturnType<typeof useLibrary>;
+export function GameLibrary({
+  q,
+  lo,
+  hi,
+  asc,
+  page,
+  row,
+  portion,
+  count,
+  query,
+  from,
+  to,
+  sort,
+  turn,
+  pick,
+  reset,
+}: Props) {
+  return (
+    <>
+      <div className="search">
+        <input
+          type="search"
+          placeholder="Игроки или турнир"
+          aria-label="Поиск"
+          value={q}
+          onChange={(e) => {
+            query(e.target.value);
+            turn(0);
+          }}
+        />
+        {(
+          [
+            ["Год от", lo, from],
+            ["Год до", hi, to],
+          ] as const
+        ).map(([label, v, f]) => (
+          <input
+            key={label}
+            aria-label={label}
+            inputMode="numeric"
+            placeholder={label}
+            value={v}
+            onChange={(e) => {
+              f(e.target.value.replace(/\D/g, "").slice(0, 4));
+              turn(0);
+            }}
+          />
+        ))}
+      </div>
+      <div className="chips">
+        {["Фишер", "Спасский", "Таль", "Каспаров", "Карлсен"].map((n) => (
+          <button
+            key={n}
+            className={q === n ? "accent" : ""}
+            onClick={() => {
+              query(q === n ? "" : n);
+              turn(0);
+            }}
+          >
+            {n}
+          </button>
+        ))}
+        <button onClick={reset}>Сбросить</button>
+      </div>
+      <div className="split meta">
+        <b>{fmt(count)} партий</b>
+        <button
+          onClick={() => {
+            sort(!asc);
+            turn(0);
+          }}
+        >
+          {asc ? "Сначала старые" : "Сначала новые"} ⇅
+        </button>
+      </div>
+      {portion.map(
+        ({
+          id: i,
+          day: d,
+          white: w,
+          black: b,
+          result: r,
+          event: e,
+          round: num,
+        }) => (
+          <button
+            className={"row " + (row?.id === i ? "chosen" : "")}
+            key={i}
+            onClick={() => {
+              pick(i);
+              if (innerWidth < 800)
+                requestAnimationFrame(() =>
+                  document
+                    .querySelector("aside")
+                    ?.scrollIntoView({ behavior: "smooth" }),
+                );
+            }}
+          >
+            <time>{date(d)}</time>
+            <div>
+              <b>
+                {w} — {b}
+              </b>
+              <small>
+                {e}
+                {num !== "?" ? " · № " + num : ""}
+              </small>
+            </div>
+            <em>{r.replace("1/2-1/2", "½–½")}</em>
+          </button>
+        ),
+      )}
+      {!row ? (
+        <p>Нет партий. Проверьте фамилию и годы или сбросьте фильтры.</p>
+      ) : (
+        <div className="split pages">
+          <button disabled={!page} onClick={() => turn(page - 1)}>
+            Назад
+          </button>
+          {page + 1} / {Math.ceil(count / PAGE_SIZE)}
+          <button
+            disabled={(page + 1) * PAGE_SIZE >= count}
+            onClick={() => turn(page + 1)}
+          >
+            Дальше
+          </button>
+        </div>
+      )}
+    </>
+  );
+}
