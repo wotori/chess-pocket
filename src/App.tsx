@@ -17,7 +17,7 @@ export function App({
   user: User | null;
 }) {
   const [status, notify] = useState("");
-  const library = useLibrary(rows);
+  const library = useLibrary(rows, user?.name);
   const { row } = library;
   return (
     <>
@@ -57,6 +57,8 @@ export function App({
             notify={notify}
             db={db}
             key={row.id}
+            favorite={library.favorites.has(row.id)}
+            toggleFavorite={library.toggleFavorite}
             row={row}
           />
         )}

@@ -16,11 +16,15 @@ export function GamePlayer({
   row,
   user,
   notify,
+  favorite,
+  toggleFavorite,
 }: {
   db: Database;
   row: GameRow;
   user: User | null;
   notify: Notify;
+  favorite: boolean;
+  toggleFavorite: (id: number) => void;
 }) {
   const { id, day: d, white: w, black: b, result: res, event, round } = row;
   const [step, set] = useState(user?.byGame.get(id)?.ply || 0),
@@ -67,6 +71,13 @@ export function GamePlayer({
           {blind ? "К доске" : "Вслепую"}
         </button>
       </div>
+      <button
+        aria-pressed={favorite}
+        className={favorite ? "accent" : ""}
+        onClick={() => toggleFavorite(id)}
+      >
+        {favorite ? "★ В избранном" : "☆ В избранное"}
+      </button>
       <h2>
         {w} — {b}
       </h2>

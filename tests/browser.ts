@@ -9,6 +9,13 @@ try {
     process.argv[2] || new URL("../offline.html", import.meta.url).href,
   );
   await p.waitForSelector(".row", { timeout: 20000 });
+  await p.getByText("☆ В избранное").click();
+  await p.reload();
+  await p.getByText("★ Избранное (1)").click();
+  assert.equal(await p.locator(".row").count(), 1);
+  await p.getByText("★ В избранном").click();
+  await p.getByText("Здесь появятся", { exact: false }).waitFor();
+  await p.getByText("Сбросить", { exact: true }).click();
   console.log(await p.locator(".meta").innerText());
   await p.getByText("Фишер", { exact: true }).click();
   await p.getByLabel("Год от").fill("1972");

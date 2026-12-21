@@ -1,6 +1,7 @@
 #include <M5Cardputer.h>
 #include <algorithm>
 #include "sync.h"
+#include "favorites.h"
 
 namespace {
 M5Canvas canvas(&M5Cardputer.Display);
@@ -25,8 +26,12 @@ const char *message="";
 bool folders = false, failed = false;
 int collection = 0, jump = 0;
 
+const char *favError=nullptr;
+int favFolder() { return card::size+1; }
+bool inFavorites() { return !folders && collection==favFolder(); }
+
 int items() {
-    return folders ? card::size+1 : collection ? card::count : total;
+    return folders ? card::size+2 : inFavorites() ? favorites::count : collection ? card::count : total;
 }
 
 const Game &current() {
@@ -34,18 +39,27 @@ const Game &current() {
 }
 
 void menu() {
-    const char *name = folders ? "LIBRARY" : collection ? card::files[collection-1].c_str() : "CLASSICS";
+    const char *name = folders ? "LIBRARY" : inFavorites() ? "FAVORITES" : collection ? card::files[collection-1].c_str() : "CLASSICS";
     label(5, 6, name, strlen(name)>10 ? 1 : 2, mint);
     char buf[48];
     snprintf(buf,sizeof buf,"%d/%d",selected+1,items());
+    if (folders) snprintf(buf,sizeof buf,"V Favs %d",favorites::count);
     label(169,9,buf);
+    if (!items()) {
+        label(8,52,"No favorites yet",2,mint);
+        label(8,88,"Press F while viewing a game");
+        label(8,120,"M library");
+        return;
+    }
     int first = max(0,min(max(selected-3,0),items()-7));
     for (int i=first; i<min(first+7,items()); ++i) {
         int y = 25 + (i-first)*14;
         if (selected == i) screen->fillRoundRect(2, y-3, 236, 13, 3, mint);
         card::Entry entry;
         const char *title;
-        if (folders) title = i ? card::files[i-1].c_str() : "Classics (built-in)";
+        if (folders && i==favFolder()) title = "* Favorites";
+        else if (inFavorites()) title = favorites::list[i].title;
+        else if (folders) title = i ? card::files[i-1].c_str() : "Classics (built-in)";
         else if (!collection) title = games[i].title;
         else title = card::read(i,entry) ? entry.title : "SD read error";
         label(6,y,title,1,selected==i ? bg : WHITE);
@@ -55,7 +69,7 @@ void menu() {
         snprintf(buf,sizeof buf,"Go to #%d   Enter jump   M cancel",jump);
         label(6,125,buf,1,gold);
     } else label(6,125,folders ? "W/S select   Enter open   P profile" :
-        "M books  A/D page  B blind  P profile",1,muted);
+        "M books  A/D page  B blind  V favorites",1,muted);
 }
 
 // 9 x 11 silhouettes, ordered K Q R B N P
@@ -126,6 +140,8 @@ void draw() {
         if (!blind) board(g);
         char buf[48];
         label(x, 5, blind ? g.title : cloud ? "ONLINE" : "CLASSICS", 1, mint);
+        const bool saved=favorites::find(favorites::identity(g))>=0;
+        label(blind ? 158 : x,blind ? 47 : 84,favError ? favError : saved ? "F * Saved" : "F + Favorite",1,gold);
         bool end = ply == g.count;
         snprintf(buf,sizeof buf,"%s  %d/%d",end ? g.result : running ? "PLAY" : "STEP",ply,g.count);
         label(x, 20, buf);
@@ -220,10 +236,29 @@ void key(char k) {
     }
     if(cloud&&(k=='m'||k=='`')){finishCloud();draw();return;}
 
+    favError=nullptr;
+    if (!library && k=='f') {
+        favError=favorites::toggle(current());
+        if (!favError && inFavorites() && !cloud) {
+            running=false;
+            library=true;
+            selected=max(0,min(selected,favorites::count-1));
+        }
+        draw();
+        return;
+    }
+    if (library && k=='v') {
+        collection=favFolder();
+        folders=failed=false;
+        selected=jump=0;
+        draw();
+        return;
+    }
     last = millis();
     if (library) {
         failed = false;
         int n = items();
+        if (!n && k!='m') return;
         if (k>='0' && k<='9') jump = min(n,jump*10+k-'0');
         else if (jump && k==KEY_ENTER) {
             selected = jump-1;
@@ -242,7 +277,7 @@ void key(char k) {
         else if (k==KEY_ENTER || k=='b') {
             jump = 0;
             if (folders) {
-                if (selected && !card::open(selected-1)) failed = true;
+                if (selected && selected!=favFolder() && !card::open(selected-1)) failed = true;
                 else {
                     collection = selected;
                     selected = 0;
@@ -251,7 +286,7 @@ void key(char k) {
                 draw();
                 return;
             }
-            if (collection && !card::load(selected)) {
+            if (inFavorites() ? !favorites::load(selected) : collection && !card::load(selected)) {
                 failed = true;
                 draw();
                 return;
@@ -279,8 +314,11 @@ void setup() {
     auto cfg = M5.config();
     M5Cardputer.begin(cfg,true);
     card::begin();
+    favorites::begin();
     study::begin();
-    folders = card::size > 0;
+    folders = card::size > 0 || favorites::count > 0;
+    Serial.begin(115200);
+    Serial.printf("Chess Pocket: %d books, %d favorites\n",card::size,favorites::count);
     screen = &M5Cardputer.Display;
     if (canvas.createSprite(240,135)) screen = &canvas;
     draw();

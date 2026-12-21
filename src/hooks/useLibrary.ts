@@ -29,7 +29,33 @@ const aliases: Record<string, string> = {
   ласкер: "lasker",
   дин: "ding",
 };
-export function useLibrary(rows: GameRow[]) {
+export function useLibrary(rows: GameRow[], owner = "guest") {
+  const key = "chess-pocket:favorites:" + owner;
+  const [favorites, setFavorites] = useState<Set<number>>(() => {
+    try {
+      const saved = JSON.parse(localStorage.getItem(key) || "[]");
+      return new Set(
+        Array.isArray(saved) ? saved.filter(Number.isSafeInteger) : [],
+      );
+    } catch {
+      return new Set();
+    }
+  });
+  const [onlyFavorites, filterFavorites] = useState(false);
+  const [saveError, setSaveError] = useState(false);
+  function toggleFavorite(game: number) {
+    const next = new Set(favorites);
+    if (next.has(game)) next.delete(game);
+    else next.add(game);
+    try {
+      localStorage.setItem(key, JSON.stringify([...next]));
+      setSaveError(false);
+    } catch {
+      setSaveError(true);
+    }
+    setFavorites(next);
+    if (onlyFavorites && portion.length === 1 && page) turn(page - 1);
+  }
   const [q, query] = useState(""),
     [lo, from] = useState(""),
     [hi, to] = useState(""),
@@ -44,6 +70,7 @@ export function useLibrary(rows: GameRow[]) {
       .map((x) => aliases[x] || x);
     const filtered = rows.filter(
       (r) =>
+        (!onlyFavorites || favorites.has(r.id)) &&
         (!lo || +r.day.slice(0, 4) >= +lo) &&
         (!hi || (r.day && +r.day.slice(0, 4) <= +hi)) &&
         words.every((x) => r.search.includes(x)),
@@ -53,10 +80,11 @@ export function useLibrary(rows: GameRow[]) {
         a.day && b.day ? a.day.localeCompare(b.day) : +!!b.day - +!!a.day,
       );
     return filtered;
-  }, [rows, q, lo, hi, asc]);
+  }, [rows, q, lo, hi, asc, onlyFavorites, favorites]);
   const portion = list.slice(page * PAGE_SIZE, page * PAGE_SIZE + PAGE_SIZE),
     row = portion.find((r) => r.id === id) || portion[0];
   function reset() {
+    filterFavorites(false);
     query("");
     from("");
     to("");
@@ -88,5 +116,10 @@ export function useLibrary(rows: GameRow[]) {
     pick,
     reset,
     resume,
+    favorites,
+    onlyFavorites,
+    filterFavorites,
+    toggleFavorite,
+    saveError,
   };
 }

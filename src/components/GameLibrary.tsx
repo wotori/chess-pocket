@@ -18,6 +18,10 @@ export function GameLibrary({
   turn,
   pick,
   reset,
+  favorites,
+  onlyFavorites,
+  filterFavorites,
+  saveError,
 }: Props) {
   return (
     <>
@@ -64,8 +68,24 @@ export function GameLibrary({
             {n}
           </button>
         ))}
+        <button
+          aria-pressed={onlyFavorites}
+          className={onlyFavorites ? "accent" : ""}
+          onClick={() => {
+            filterFavorites(!onlyFavorites);
+            turn(0);
+          }}
+        >
+          ★ Избранное ({favorites.size})
+        </button>
         <button onClick={reset}>Сбросить</button>
       </div>
+      {saveError && (
+        <p role="alert">
+          Избранное доступно только до закрытия страницы. Проверьте настройки
+          хранилища браузера.
+        </p>
+      )}
       <div className="split meta">
         <b>{fmt(count)} партий</b>
         <button
@@ -103,6 +123,7 @@ export function GameLibrary({
             <time>{date(d)}</time>
             <div>
               <b>
+                {favorites.has(i) && "★ "}
                 {w} — {b}
               </b>
               <small>
@@ -115,7 +136,11 @@ export function GameLibrary({
         ),
       )}
       {!row ? (
-        <p>Нет партий. Проверьте фамилию и годы или сбросьте фильтры.</p>
+        onlyFavorites && !favorites.size ? (
+          <p>Здесь появятся партии, которые вы отметите звёздочкой.</p>
+        ) : (
+          <p>Нет партий. Проверьте фамилию и годы или сбросьте фильтры.</p>
+        )
       ) : (
         <div className="split pages">
           <button disabled={!page} onClick={() => turn(page - 1)}>
