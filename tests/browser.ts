@@ -11,12 +11,15 @@ try {
   );
   await p.waitForSelector(".row", { timeout: 20000 });
   const login = p.getByRole("link", { name: "Войти через Zhong", exact: true });
+  const ekza = p.getByRole("link", { name: "Войти через Ekza", exact: true });
   if (new URL(p.url()).protocol === "file:") {
     assert.equal(await login.count(), 0);
+    assert.equal(await ekza.count(), 0);
     assert.equal(await p.locator(".profile-link").count(), 0);
   } else {
     const link = await login.getAttribute("href");
     assert.ok(link);
+    assert.equal(await ekza.getAttribute("href"), link + "&provider=ekza");
     const target = new URL(link);
     assert.equal(target.origin + target.pathname, origin + "/api/login");
     assert.match(target.search, /^\?game=\d+$/);

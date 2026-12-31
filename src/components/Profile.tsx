@@ -27,7 +27,9 @@ export function Profile({
     [user, rows],
   );
   if (!login) return null;
-  if (!user || !catalog)
+  if (!user || !catalog) {
+    const ekza = new URL(login);
+    ekza.searchParams.set("provider", "ekza");
     return (
       <div id="profile" className="account sign-in">
         <div>
@@ -38,9 +40,15 @@ export function Profile({
               : "Сохраняйте избранное и продолжайте с последнего хода на любом устройстве."}
           </small>
         </div>
-        <a href={login}>Войти через Zhong</a>
+        <div className="account-logins">
+          <a href={ekza.href}>Войти через Ekza</a>
+          <a className="zhong-login" href={login}>
+            Войти через Zhong
+          </a>
+        </div>
       </div>
     );
+  }
   const studies = Array.from(user.byGame.values()).sort(
     (a, b) => b.updated - a.updated,
   );

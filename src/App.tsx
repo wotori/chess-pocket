@@ -68,7 +68,7 @@ export function App({
               <a
                 className="profile-link"
                 href={user ? "#profile" : login}
-                title={user ? "Профиль" : "Войти через Zhong"}
+                title={user ? "Профиль" : "Войти через Ekza или Zhong"}
               >
                 <Icon name="user" size={17} />
                 <span>{user ? "Профиль" : "Войти"}</span>

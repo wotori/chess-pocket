@@ -864,6 +864,18 @@ footer {
 .sign-in a:hover {
   background: #104334;
 }
+.account-logins {
+  display: grid;
+  gap: 5px;
+}
+.sign-in .zhong-login {
+  color: var(--fir);
+  background: transparent;
+  min-height: 36px;
+}
+.sign-in .zhong-login:hover {
+  background: #d3e8de;
+}
 #profile {
   scroll-margin-top: 14px;
 }

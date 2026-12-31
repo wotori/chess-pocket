@@ -45,8 +45,14 @@ export async function authorize(ctx: Context) {
       code_challenge: await digest(verifier),
       code_challenge_method: "S256",
     });
+    const authorizePath = "/education/authorize?" + query;
+    const destination =
+      url.searchParams.get("provider") === "ekza"
+        ? "/education/ekza/start?" +
+          new URLSearchParams({ next: authorizePath })
+        : authorizePath;
     return redirect(
-      issuer + "/education/authorize?" + query,
+      issuer + destination,
       cookie("flow", [state, verifier, game].join("."), 600),
     );
   }

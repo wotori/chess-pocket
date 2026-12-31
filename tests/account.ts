@@ -114,6 +114,27 @@ try {
 } finally {
   global.fetch = realFetch;
 }
+const ekzaStart = await call(
+  "login?game=67330&provider=ekza&next=https://example.com",
+);
+const via = new URL(ekzaStart.headers.get("location")!);
+assert.equal(
+  via.origin + via.pathname,
+  "https://zhong.ekza.io/education/ekza/start",
+);
+const returnTo = new URL(via.searchParams.get("next")!, via.origin);
+assert.equal(
+  returnTo.origin + returnTo.pathname,
+  via.origin + "/education/authorize",
+);
+assert.equal(
+  returnTo.searchParams.get("redirect_uri"),
+  origin + "/api/auth/callback/education",
+);
+assert.equal(returnTo.searchParams.get("client_id"), "chess");
+assert.equal(returnTo.searchParams.get("code_challenge_method"), "S256");
+assert.equal(returnTo.searchParams.has("next"), false);
+assert.ok(cookie(ekzaStart).endsWith(".67330"));
 const a = await login("?game=79921&next=https://example.org", "/?game=79921"),
   b = await login("?game=%2F%2Fexample.org&next=//example.org", "/");
 const start = await call("login?game=4");
