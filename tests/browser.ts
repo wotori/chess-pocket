@@ -9,11 +9,54 @@ try {
     process.argv[2] || new URL("../offline.html", import.meta.url).href,
   );
   await p.waitForSelector(".row", { timeout: 20000 });
-  await p.getByText("☆ В избранное").click();
+  const player = p.locator("aside");
+  const button = (name: string) =>
+    player.getByRole("button", { name, exact: true });
+  const pieces = p.locator(".board svg[data-piece]");
+  assert.equal(await p.locator(".square").count(), 64);
+  assert.equal(await pieces.count(), 32);
+  for (const [rank, color] of [
+    ["2", "w"],
+    ["7", "b"],
+  ]) {
+    assert.equal(
+      await p
+        .locator(`.square[data-square$="${rank}"] .${color}[data-piece=p]`)
+        .count(),
+      8,
+    );
+  }
+  const pawns = await p.locator(".board [data-piece=p]").evaluateAll((nodes) =>
+    nodes.map((el) => {
+      const shape = el.querySelector("path")!;
+      return {
+        fill: getComputedStyle(shape).fill,
+        height:
+          shape.getBoundingClientRect().height /
+          el.parentElement!.getBoundingClientRect().height,
+      };
+    }),
+  );
+  assert.notEqual(pawns[0].fill, pawns[8].fill);
+  assert.ok(pawns.every((p) => p.height > 0.45 && p.height < 0.65));
+  const top = p.locator(".opponent b").first();
+  const white = await p.locator(".opponent b").last().innerText();
+  await button("Перевернуть доску").click();
+  assert.equal(
+    await p.locator(".square").first().getAttribute("data-square"),
+    "h1",
+  );
+  assert.equal(await top.innerText(), white);
+  await button("Перевернуть доску").click();
+  assert.equal(
+    await p.locator(".square").first().getAttribute("data-square"),
+    "a8",
+  );
+  await button("В избранное").click();
   await p.reload();
-  await p.getByText("★ Избранное (1)").click();
+  await p.getByRole("button", { name: "Избранное (1)", exact: true }).click();
   assert.equal(await p.locator(".row").count(), 1);
-  await p.getByText("★ В избранном").click();
+  await button("В избранном").click();
   await p.getByText("Здесь появятся", { exact: false }).waitFor();
   await p.getByText("Сбросить", { exact: true }).click();
   await p.getByText("Шахматисты", { exact: true }).click();
@@ -30,13 +73,30 @@ try {
   await p.getByLabel("Год до").fill("1972");
   console.log(await p.locator(".row").first().innerText());
   await p.locator(".meta button").click();
-  await p.getByText("Далее", { exact: true }).click();
+  await button("Далее").click();
   assert.match(await p.locator(".move").innerText(), /1 \/ /);
-  await p.getByText("Вслепую", { exact: true }).click();
-  assert.equal(await p.locator(".board span").count(), 0);
+  assert.equal(await p.locator(".square.hit").count(), 2);
+  assert.equal(await p.locator(".turn").innerText(), "Ход чёрных");
+  await button("Вслепую").click();
+  assert.equal(await pieces.count(), 0);
+  await button("К доске").click();
+  assert.equal(await pieces.count(), 32);
+  await button("В конец").click();
+  assert.ok(await button("Далее").isDisabled());
+  await button("В начало").click();
+  assert.ok(await button("Назад").isDisabled());
   await p.setViewportSize({ width: 375, height: 790 });
   await p.locator(".row").nth(1).click();
   assert.equal(await p.evaluate(() => document.body.scrollWidth), 375);
+  await p.emulateMedia({ reducedMotion: "reduce" });
+  await p.getByRole("link", { name: "Картотека", exact: true }).click();
+  const search = p.getByLabel("Поиск", { exact: true });
+  await search.fill("zzzzz-нет-совпадений");
+  assert.equal(await p.locator(".row").count(), 0);
+  await search.fill("Фишер");
+  await p.locator(".row").first().waitFor();
+  const rect = await search.boundingBox();
+  assert.ok(rect && rect.y >= 0 && rect.y + rect.height <= 790);
 } finally {
   await browser.close();
 }

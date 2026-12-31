@@ -26,7 +26,18 @@ const js = (
   })
 ).outputFiles[0].text;
 const notices = read("NOTICES", "utf8").replaceAll("--", "—");
-const head = `<!doctype html><html lang="ru"><!--${notices}--><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Картотека · Chess Pocket</title><style>${read("src/styles/main.css")}</style><div id="root">Загружаем шахматный архив…</div>`;
+const icon =
+  "data:image/svg+xml;base64," + read("src/icon.svg").toString("base64");
+const head = `<!doctype html><html lang="ru"><meta charset="utf-8"><!--${notices}-->
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#123d32">
+<link rel="icon" type="image/svg+xml" href="${icon}">
+<title>Картотека · Chess Pocket</title>
+<style>${read("src/styles/main.css")}</style>
+<div id="root"><div class="loading" role="status">
+<img src="${icon}" alt="" width="56" height="56">
+<b>Chess Pocket</b>Загружаем шахматный архив…
+</div></div>`;
 const html =
   head +
   '<script src="app.js?v=' +

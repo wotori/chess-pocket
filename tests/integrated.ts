@@ -63,7 +63,7 @@ try {
   });
   await p.goto(origin);
   await p.getByText(loginName).waitFor();
-  await p.getByText("Далее", { exact: true }).click();
+  await p.getByRole("button", { name: "Далее", exact: true }).click();
   await p.getByText("Сохранено", { exact: true }).waitFor();
   await p.locator("summary").click();
   await p.getByText("Код для Cardputer").click();
@@ -73,7 +73,7 @@ try {
   const game = await (await call("device/latest", device)).json();
   assert.equal(game.ply, 1);
   disconnected = true;
-  await p.getByText("☆ В избранное").click();
+  await p.getByRole("button", { name: "В избранное", exact: true }).click();
   await p.waitForFunction(() =>
     Object.keys(localStorage).some(
       (k) => k.endsWith(":pending") && localStorage.getItem(k) !== "{}",
@@ -105,7 +105,7 @@ try {
   assert.equal(res.status, 200);
   await p.reload();
   await p.getByText(loginName).waitFor();
-  await p.getByText("★ Избранное (0)").waitFor();
+  await p.getByRole("button", { name: "Избранное (0)", exact: true }).waitFor();
   assert.match(await p.locator(".move").innerText(), /3 \/ /);
   console.log(
     "PASS FastAPI PKCE → React → SQLite → device → React",

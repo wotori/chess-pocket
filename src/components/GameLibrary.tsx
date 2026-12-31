@@ -1,3 +1,4 @@
+import { Icon } from "./Icon";
 import { Players } from "./Players";
 import { formatDate as date } from "../types";
 const fmt = (n: number) => n.toLocaleString("ru");
@@ -30,18 +31,36 @@ export function GameLibrary({
 }: Props) {
   return (
     <>
-      <Players names={names} player={player} choose={choose} />
-      <div className="search">
-        <input
-          type="search"
-          placeholder={player ? "Соперник" : "Игроки или турнир"}
-          aria-label="Поиск"
-          value={q}
-          onChange={(e) => {
-            query(e.target.value);
+      <Players names={names} player={player} choose={choose}>
+        <button
+          aria-pressed={onlyFavorites}
+          className={onlyFavorites ? "accent" : ""}
+          onClick={() => {
+            filterFavorites(!onlyFavorites);
             turn(0);
           }}
-        />
+        >
+          <Icon name="star" size={16} filled={onlyFavorites} />
+          Избранное ({favorites.size})
+        </button>
+        <button onClick={reset} className="reset">
+          Сбросить
+        </button>
+      </Players>
+      <div className="search">
+        <div className="query">
+          <Icon name="search" size={19} />
+          <input
+            type="search"
+            placeholder={player ? "Соперник" : "Игроки или турнир"}
+            aria-label="Поиск"
+            value={q}
+            onChange={(e) => {
+              query(e.target.value);
+              turn(0);
+            }}
+          />
+        </div>
         {(
           [
             ["Год от", lo, from],
@@ -65,6 +84,7 @@ export function GameLibrary({
         {["Фишер", "Спасский", "Таль", "Каспаров", "Карлсен"].map((n) => (
           <button
             key={n}
+            aria-pressed={q === n}
             className={q === n ? "accent" : ""}
             onClick={() => {
               query(q === n ? "" : n);
@@ -74,17 +94,6 @@ export function GameLibrary({
             {n}
           </button>
         ))}
-        <button
-          aria-pressed={onlyFavorites}
-          className={onlyFavorites ? "accent" : ""}
-          onClick={() => {
-            filterFavorites(!onlyFavorites);
-            turn(0);
-          }}
-        >
-          ★ Избранное ({favorites.size})
-        </button>
-        <button onClick={reset}>Сбросить</button>
       </div>
       {notice && <p role="status">{notice}</p>}
       {saveError && (
@@ -101,7 +110,8 @@ export function GameLibrary({
             turn(0);
           }}
         >
-          {asc ? "Сначала старые" : "Сначала новые"} ⇅
+          {asc ? "Сначала старые" : "Сначала новые"}{" "}
+          <Icon name="sort" size={16} />
         </button>
       </div>
       {portion.map(
@@ -117,28 +127,27 @@ export function GameLibrary({
           <button
             className={"row " + (row?.id === i ? "chosen" : "")}
             key={i}
+            aria-current={row?.id === i ? "true" : undefined}
             onClick={() => {
               pick(i);
               if (innerWidth < 800)
                 requestAnimationFrame(() =>
                   document
                     .querySelector("aside")
-                    ?.scrollIntoView({ behavior: "smooth" }),
+                    ?.scrollIntoView({ block: "start" }),
                 );
             }}
           >
             <time>{date(d)}</time>
-            <div>
-              <b>
-                {favorites.has(i) && "★ "}
-                {w} — {b}
-              </b>
-              <small>
-                {e}
-                {num !== "?" ? " · № " + num : ""}
-              </small>
-            </div>
-            <em>{r.replace("1/2-1/2", "½–½")}</em>
+            <b>
+              {favorites.has(i) && <Icon name="star" size={14} filled />}
+              {w} — {b}
+            </b>
+            <small>
+              {e}
+              {num !== "?" ? " · № " + num : ""}
+            </small>
+            <em>{r.replace("1/2-1/2", "½–½").replace("-", "–")}</em>
           </button>
         ),
       )}

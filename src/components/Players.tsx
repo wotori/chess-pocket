@@ -1,11 +1,14 @@
-import { useState } from "react";
+import { Icon } from "./Icon";
+import { type ReactNode, useState } from "react";
 import { aliases } from "../hooks/useLibrary";
 
 export function Players({
   names,
   player,
   choose,
+  children,
 }: {
+  children: ReactNode;
   names: [string, number][];
   player: string;
   choose: (name: string) => void;
@@ -31,27 +34,35 @@ export function Players({
   }
   return (
     <div className="players">
-      <div className="split">
+      <div className="filters">
         <button
           className={open || player ? "accent" : ""}
           aria-expanded={open}
           onClick={() => show(!open)}
         >
-          Шахматисты{player ? " · " + player : ""}
+          <Icon name="people" size={17} /> Шахматисты
         </button>
-        {player ? (
-          <button
-            onClick={() => {
-              choose("");
-              show(false);
-            }}
-          >
-            Все партии ×
-          </button>
-        ) : (
-          <small>{names.length.toLocaleString("ru")} имён</small>
-        )}
+        {children}
       </div>
+      {(player || open) && (
+        <div className="split selection">
+          {player ? (
+            <>
+              <b>{player}</b>
+              <button
+                onClick={() => {
+                  choose("");
+                  show(false);
+                }}
+              >
+                Все партии ×
+              </button>
+            </>
+          ) : (
+            <small>{names.length.toLocaleString("ru")} имён</small>
+          )}
+        </div>
+      )}
       {open && (
         <>
           <input

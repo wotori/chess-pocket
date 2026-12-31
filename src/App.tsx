@@ -1,3 +1,5 @@
+import { Icon } from "./components/Icon";
+import { Piece } from "./components/Piece";
 import { retryPositions } from "./services/progress";
 import { useEffect, useState } from "react";
 import { Profile } from "./components/Profile";
@@ -26,39 +28,36 @@ export function App({
     return () => window.removeEventListener("online", retry);
   }, [user]);
   const library = useLibrary(rows, user);
-  const { row } = library;
+  // Keep the board mounted above the mobile search even when the query
+  // temporarily has no matches. Otherwise the focused input jumps off screen.
+  const [row, setRow] = useState(library.row);
+  if (library.row && library.row !== row) setRow(library.row);
+  const links = (
+    <div className="links">
+      <a href="https://github.com/wotori/chess-pocket">
+        GitHub <Icon name="external" size={16} />
+      </a>
+      <a href={blob} download="games.sqlite">
+        <Icon name="download" size={17} /> Скачать SQLite
+      </a>
+    </div>
+  );
   return (
     <>
       <header>
         <nav>
-          <b>♞ Chess Pocket</b>
-          <div>
-            <a href="https://github.com/wotori/chess-pocket">GitHub</a>
-            <a href={blob} download="games.sqlite">
-              Скачать SQLite
-            </a>
-          </div>
+          <b className="brand">
+            <Piece type="n" color="w" />
+            Chess Pocket
+          </b>
+          {links}
+          <a className="jump" href="#library">
+            <Icon name="list" size={18} />
+            Картотека
+          </a>
         </nav>
       </header>
       <main>
-        <section>
-          <h1>Картотека партий</h1>
-          <Profile
-            user={user}
-            rows={rows}
-            status={status}
-            resume={library.resume}
-          />
-          <GameLibrary {...library} />
-          <footer>
-            Данные ·{" "}
-            <a href="https://www.pgnmentor.com/files.html">PGN Mentor</a>.{" "}
-            <a href="https://en.wikipedia.org/wiki/World_Chess_Championship_1972">
-              Рейкьявик 1972
-            </a>
-            . Неполные даты показаны как есть.
-          </footer>
-        </section>
         {row && (
           <GamePlayer
             user={user}
@@ -70,6 +69,32 @@ export function App({
             row={row}
           />
         )}
+        <section id="library">
+          <div className="split library-title">
+            <h1>Картотека партий</h1>
+            {row && (
+              <a className="jump" href="#game">
+                <Icon name="up" size={16} />К доске
+              </a>
+            )}
+          </div>
+          <Profile
+            user={user}
+            rows={rows}
+            status={status}
+            resume={library.resume}
+          />
+          <GameLibrary {...library} />
+          <footer>
+            {links}
+            Данные ·{" "}
+            <a href="https://www.pgnmentor.com/files.html">PGN Mentor</a>.{" "}
+            <a href="https://en.wikipedia.org/wiki/World_Chess_Championship_1972">
+              Рейкьявик 1972
+            </a>
+            . Неполные даты показаны как есть.
+          </footer>
+        </section>
       </main>
     </>
   );
