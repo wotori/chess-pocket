@@ -1,3 +1,4 @@
+import manifest from "../../data/manifest.json" with { type: "json" };
 import { origin } from "../../shared/protocol.ts";
 import {
   type Context,
@@ -11,6 +12,14 @@ import {
 const issuer = "https://zhong.wotori.io";
 const redirect_uri = origin + "/api/auth/callback/education";
 const client_id = "chess";
+// Only the catalogue ID survives login. Never accept a return URL from a mirror.
+function catalogueId(value: string | null) {
+  return value &&
+    /^[1-9]\d{0,8}$/.test(value) &&
+    Number(value) <= manifest.last_id
+    ? value
+    : "";
+}
 const cookie = (key: string, value: string, age: number) =>
   "__Host-" +
   key +
@@ -28,7 +37,8 @@ export async function authorize(ctx: Context) {
   const { get, path, read, url, now, db, sql, saveAccess } = ctx;
   if (get && path === "/api/login") {
     const verifier = random(),
-      state = random();
+      state = random(),
+      game = catalogueId(url.searchParams.get("game"));
     const query = new URLSearchParams({
       client_id,
       redirect_uri,
@@ -38,11 +48,12 @@ export async function authorize(ctx: Context) {
     });
     return redirect(
       issuer + "/education/authorize?" + query,
-      cookie("flow", state + "." + verifier, 600),
+      cookie("flow", [state, verifier, game].join("."), 600),
     );
   }
   if (get && url.origin + path === redirect_uri) {
-    const [state, code_verifier] = read("flow").split("."),
+    const [state, code_verifier, selected] = read("flow").split("."),
+      game = catalogueId(selected),
       code = url.searchParams.get("code");
     if (
       !validKey(state) ||
@@ -51,21 +62,28 @@ export async function authorize(ctx: Context) {
       state !== url.searchParams.get("state")
     )
       return fail();
+    const rejected = () =>
+      redirect(
+        "/?login=failed" + (game ? "&game=" + game : "") + "#profile",
+        cookie("flow", "", 0),
+      );
     const response = await fetch(issuer + "/api/education/token", {
       method: "POST",
       redirect: "error",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ client_id, redirect_uri, code, code_verifier }),
       signal: AbortSignal.timeout(12000),
-    });
-    if (!response.ok) return redirect("/?login=failed", cookie("flow", "", 0));
-    const { id, name, chess_sync } = await response.json();
+    }).catch(() => null);
+    if (!response?.ok) return rejected();
+    const { id, name, chess_sync } =
+      (await response.json().catch(() => null)) ?? {};
     if (
-      !/^[a-f0-9-]{36}$/i.test(id) ||
+      typeof id !== "string" ||
+      !/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i.test(id) ||
       typeof name !== "string" ||
       name.length > 200
     )
-      return fail(502);
+      return rejected();
     const key = random(),
       age = 604800;
     await db.batch([
@@ -87,7 +105,11 @@ export async function authorize(ctx: Context) {
         : []),
       await saveAccess(key, { owner: id, name }, "web", age),
     ]);
-    return redirect("/", cookie("flow", "", 0), cookie("session", key, age));
+    return redirect(
+      game ? "/?game=" + game : "/",
+      cookie("flow", "", 0),
+      cookie("session", key, age),
+    );
   }
 }
 

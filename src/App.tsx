@@ -1,5 +1,6 @@
 import { Icon } from "./components/Icon";
 import { Piece } from "./components/Piece";
+import { loginUrl } from "./services/auth";
 import { retryPositions } from "./services/progress";
 import { useEffect, useState } from "react";
 import { Profile } from "./components/Profile";
@@ -32,6 +33,13 @@ export function App({
   // temporarily has no matches. Otherwise the focused input jumps off screen.
   const [row, setRow] = useState(library.row);
   if (library.row && library.row !== row) setRow(library.row);
+  const login = loginUrl(row?.id);
+  useEffect(() => {
+    if (!user || !row) return;
+    const url = new URL(location.href);
+    url.searchParams.set("game", String(row.id));
+    history.replaceState(history.state, "", url);
+  }, [user, row]);
   const links = (
     <div className="links">
       <a href="https://github.com/wotori/chess-pocket">
@@ -50,11 +58,23 @@ export function App({
             <Piece type="n" color="w" />
             Chess Pocket
           </b>
-          {links}
-          <a className="jump" href="#library">
-            <Icon name="list" size={18} />
-            Картотека
-          </a>
+          <div className="nav-actions">
+            {links}
+            <a className="jump" href="#library">
+              <Icon name="list" size={18} />
+              Картотека
+            </a>
+            {login && (
+              <a
+                className="profile-link"
+                href={user ? "#profile" : login}
+                title={user ? "Профиль" : "Войти через Zhong"}
+              >
+                <Icon name="user" size={17} />
+                <span>{user ? "Профиль" : "Войти"}</span>
+              </a>
+            )}
+          </div>
         </nav>
       </header>
       <main>
@@ -79,6 +99,7 @@ export function App({
             )}
           </div>
           <Profile
+            login={login}
             user={user}
             rows={rows}
             status={status}

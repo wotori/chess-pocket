@@ -1,3 +1,4 @@
+import { origin } from "../shared/protocol.ts";
 import { chromium } from "playwright-core";
 import assert from "node:assert/strict";
 const browser = await chromium.launch({ executablePath: process.env.CHROME });
@@ -9,6 +10,18 @@ try {
     process.argv[2] || new URL("../offline.html", import.meta.url).href,
   );
   await p.waitForSelector(".row", { timeout: 20000 });
+  const login = p.getByRole("link", { name: "Войти через Zhong", exact: true });
+  if (new URL(p.url()).protocol === "file:") {
+    assert.equal(await login.count(), 0);
+    assert.equal(await p.locator(".profile-link").count(), 0);
+  } else {
+    const link = await login.getAttribute("href");
+    assert.ok(link);
+    const target = new URL(link);
+    assert.equal(target.origin + target.pathname, origin + "/api/login");
+    assert.match(target.search, /^\?game=\d+$/);
+    assert.equal(await p.locator(".profile-link").getAttribute("href"), link);
+  }
   const player = p.locator("aside");
   const button = (name: string) =>
     player.getByRole("button", { name, exact: true });

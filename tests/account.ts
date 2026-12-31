@@ -1,11 +1,22 @@
 import assert from "node:assert/strict";
+import { origin } from "../shared/protocol.ts";
 import { call } from "./fixture.ts";
 const cookie = (r: Response) => r.headers.getSetCookie().at(-1)!.split(";")[0];
-async function login() {
-  const start = await call("login");
+async function login(query: string, destination: string) {
+  const start = await call("login" + query);
+  assert.match(
+    start.headers.get("set-cookie")!,
+    /Secure; HttpOnly; SameSite=Lax/,
+  );
   const auth = new URL(start.headers.get("location")!);
   const params = auth.searchParams;
   assert.equal(auth.origin, "https://zhong.wotori.io");
+  assert.equal(
+    params.get("redirect_uri"),
+    origin + "/api/auth/callback/education",
+  );
+  assert.equal(params.has("game"), false);
+  assert.equal(params.has("next"), false);
   const cb =
     "auth/callback/education?code=" +
     "c".repeat(43) +
@@ -31,12 +42,33 @@ async function login() {
   const r = await call(cb, { Cookie: cookie(start) });
   global.fetch = before;
   assert.equal(r.status, 303);
+  assert.equal(r.headers.get("location"), destination);
   const Cookie = cookie(r);
   const { session } = await (await call("me", { Cookie })).json();
   return { Cookie, "X-Session": session };
 }
-const a = await login(),
-  b = await login();
+const a = await login("?game=79921&next=https://example.org", "/?game=79921"),
+  b = await login("?game=%2F%2Fexample.org&next=//example.org", "/");
+const start = await call("login?game=4");
+const state = new URL(start.headers.get("location")!).searchParams.get("state");
+const exchange =
+  "auth/callback/education?code=" + "c".repeat(43) + "&state=" + state;
+assert.equal(
+  (await call(exchange + "wrong", { Cookie: cookie(start) })).status,
+  400,
+);
+const original = global.fetch;
+try {
+  global.fetch = async () => {
+    throw new Error("Offline");
+  };
+  const failed = await call(exchange, { Cookie: cookie(start) });
+  assert.equal(failed.headers.get("location"), "/?login=failed&game=4#profile");
+  assert.equal(failed.headers.getSetCookie().length, 1);
+  assert.match(failed.headers.get("set-cookie")!, /__Host-flow=;.*Max-Age=0/);
+} finally {
+  global.fetch = original;
+}
 const save = {
   game: 1,
   ply: 1,

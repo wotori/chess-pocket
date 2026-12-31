@@ -1,8 +1,20 @@
 import { origin, type Me } from "../../shared/protocol";
 import type { User } from "../types";
-export const online =
-  !window.packed &&
-  (location.origin === origin || location.hostname === "localhost");
+// Both static sites navigate to the same first-party session. They never
+// request credentials or read the signed-in user's data across origins.
+const online = !window.packed && location.origin === origin;
+export function loginUrl(game?: number) {
+  if (window.packed || location.protocol === "file:") return null;
+  const url = new URL("/api/login", origin);
+  if (game) url.searchParams.set("game", String(game));
+  return url.href;
+}
+export function initialGame() {
+  if (!online) return null;
+  const query = new URLSearchParams(location.search);
+  const id = Number(query.get("game"));
+  return Number.isSafeInteger(id) && id > 0 ? id : null;
+}
 export async function api<T>(
   path: string,
   session?: string,

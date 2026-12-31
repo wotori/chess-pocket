@@ -1,12 +1,14 @@
 import { useEffect, useMemo, useState } from "react";
-import { api, online } from "../services/auth";
+import { api } from "../services/auth";
 import type { GameRow, User } from "../types";
 export function Profile({
+  login,
   user,
   rows,
   resume,
   status,
 }: {
+  login: string | null;
   user: User | null;
   rows: GameRow[];
   resume: (r: GameRow) => void;
@@ -24,16 +26,19 @@ export function Profile({
     () => (user ? new Map(rows.map((row) => [row.id, row])) : null),
     [user, rows],
   );
-  if (!online) return null;
+  if (!login) return null;
   if (!user || !catalog)
     return (
-      <div className="account">
-        <a href="/api/login">Войти через Learn Chinese</a>
-        <small>
-          {location.search.includes("login=failed")
-            ? "Не удалось войти. Повторите вход."
-            : "Сохраняйте позиции и продолжайте на Cardputer."}
-        </small>
+      <div id="profile" className="account sign-in">
+        <div>
+          <b>Мои партии</b>
+          <small>
+            {new URLSearchParams(location.search).get("login") === "failed"
+              ? "Не удалось войти. Попробуйте ещё раз."
+              : "Сохраняйте избранное и продолжайте с последнего хода на любом устройстве."}
+          </small>
+        </div>
+        <a href={login}>Войти через Zhong</a>
       </div>
     );
   const studies = Array.from(user.byGame.values()).sort(
@@ -58,7 +63,7 @@ export function Profile({
     }
   }
   return (
-    <div className="account">
+    <div className="account" id="profile">
       <div className="split">
         <b>{user.name}</b>
         <button onClick={() => action("logout")}>Выйти</button>

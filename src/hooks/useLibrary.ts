@@ -1,3 +1,4 @@
+import { initialGame } from "../services/auth";
 import { useFavorites } from "./useFavorites";
 import type { User } from "../types";
 import { useState, useMemo } from "react";
@@ -52,12 +53,21 @@ export function useLibrary(rows: GameRow[], user: User | null) {
     reset();
     setPlayer(name);
   }
+  const [initialIndex] = useState(() => {
+    const id = initialGame() ?? user?.progress[0]?.game;
+    return id
+      ? Math.max(
+          0,
+          rows.findIndex((row) => row.id === id),
+        )
+      : 0;
+  });
   const [q, query] = useState(""),
     [lo, from] = useState(""),
     [hi, to] = useState(""),
     [asc, sort] = useState(false),
-    [requestedPage, turn] = useState(0),
-    [id, pick] = useState<number | null>(null);
+    [requestedPage, turn] = useState(Math.floor(initialIndex / PAGE_SIZE)),
+    [id, pick] = useState<number | null>(rows[initialIndex]?.id ?? null);
   const list = useMemo(() => {
     const words = q
       .toLowerCase()
