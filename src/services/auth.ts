@@ -1,8 +1,9 @@
-import { origin, type Me } from "../../shared/protocol";
+import { type Me } from "../../shared/protocol";
+import { origin, previousOrigin, catalogueId } from "../../shared/domains";
 import type { User } from "../types";
-// Both static sites navigate to the same first-party session. They never
-// request credentials or read the signed-in user's data across origins.
-const online = !window.packed && location.origin === origin;
+// Only the two hosts bound to the same Worker may request account data.
+const online =
+  !window.packed && [origin, previousOrigin].includes(location.origin);
 export function loginUrl(game?: number) {
   if (window.packed || location.protocol === "file:") return null;
   const url = new URL("/api/login", origin);
@@ -12,8 +13,7 @@ export function loginUrl(game?: number) {
 export function initialGame() {
   if (!online) return null;
   const query = new URLSearchParams(location.search);
-  const id = Number(query.get("game"));
-  return Number.isSafeInteger(id) && id > 0 ? id : null;
+  return Number(catalogueId(query.get("game"))) || null;
 }
 export async function api<T>(
   path: string,

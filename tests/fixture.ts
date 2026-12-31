@@ -22,7 +22,7 @@ export const db: Database = {
     return Promise.all(cmds.map((c) => c.run()));
   },
 };
-import { origin } from "../shared/protocol.ts";
+import { origin } from "../shared/domains.ts";
 export const call = (
   path: string,
   h: Record<string, string> = {},

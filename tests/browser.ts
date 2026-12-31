@@ -1,4 +1,4 @@
-import { origin } from "../shared/protocol.ts";
+import { origin } from "../shared/domains.ts";
 import { chromium } from "playwright-core";
 import assert from "node:assert/strict";
 const browser = await chromium.launch({ executablePath: process.env.CHROME });

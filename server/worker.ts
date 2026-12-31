@@ -1,6 +1,7 @@
-import { api } from "./api";
-import type { Database } from "./context";
-import manifest from "../data/manifest.json";
+import { movedPage } from "../shared/domains.ts";
+import { api } from "./api.ts";
+import type { Database } from "./context.ts";
+import manifest from "../data/manifest.json" with { type: "json" };
 declare const PAGE_HTML: string, CLIENT_JS: string;
 interface Environment {
   DB: Database;
@@ -12,7 +13,18 @@ export default {
     env: Environment,
     ctx?: { waitUntil(task: Promise<void>): void },
   ) {
-    const path = new URL(request.url).pathname;
+    const url = new URL(request.url);
+    const path = url.pathname;
+    const destination = movedPage(url);
+    if (destination && (request.method === "GET" || request.method === "HEAD"))
+      return new Response(null, {
+        status: 307,
+        headers: {
+          Location: destination,
+          "Cache-Control": "private, no-store",
+          "Referrer-Policy": "no-referrer",
+        },
+      });
     if (path.startsWith("/api/"))
       return api(
         request,

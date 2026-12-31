@@ -2,12 +2,12 @@ import { chromium } from "playwright-core";
 import { writeFileSync } from "node:fs";
 import assert from "node:assert/strict";
 import { api } from "../server/api.ts";
-import { origin } from "../shared/protocol.ts";
+import { origin } from "../shared/domains.ts";
 import { call, db } from "./fixture.ts";
 const local = "http://127.0.0.1:19862";
 const actual = global.fetch;
 global.fetch = (url, options) =>
-  actual(String(url).replace("https://zhong.wotori.io", local), options);
+  actual(String(url).replace("https://zhong.ekza.io", local), options);
 const login = await call("login");
 const target = new URL(login.headers.get("location")!);
 const password = crypto.randomUUID(),

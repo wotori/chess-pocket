@@ -1,5 +1,9 @@
-import manifest from "../../data/manifest.json" with { type: "json" };
-import { origin } from "../../shared/protocol.ts";
+import {
+  issuer,
+  previousOrigin,
+  origin,
+  catalogueId,
+} from "../../shared/domains.ts";
 import {
   type Context,
   type Person,
@@ -9,17 +13,7 @@ import {
   privateHeaders,
   fail,
 } from "../context.ts";
-const issuer = "https://zhong.wotori.io";
-const redirect_uri = origin + "/api/auth/callback/education";
 const client_id = "chess";
-// Only the catalogue ID survives login. Never accept a return URL from a mirror.
-function catalogueId(value: string | null) {
-  return value &&
-    /^[1-9]\d{0,8}$/.test(value) &&
-    Number(value) <= manifest.last_id
-    ? value
-    : "";
-}
 const cookie = (key: string, value: string, age: number) =>
   "__Host-" +
   key +
@@ -35,10 +29,15 @@ function redirect(location: string, ...cookies: string[]) {
 
 export async function authorize(ctx: Context) {
   const { get, path, read, url, now, db, sql, saveAccess } = ctx;
+  // api() has already matched one of our two exact origins.
+  const legacy = url.origin === previousOrigin;
+  const redirect_uri = url.origin + "/api/auth/callback/education";
   if (get && path === "/api/login") {
+    const game = catalogueId(url.searchParams.get("game"));
+    if (legacy)
+      return redirect(origin + "/api/login" + (game ? "?game=" + game : ""));
     const verifier = random(),
-      state = random(),
-      game = catalogueId(url.searchParams.get("game"));
+      state = random();
     const query = new URLSearchParams({
       client_id,
       redirect_uri,
@@ -64,7 +63,10 @@ export async function authorize(ctx: Context) {
       return fail();
     const rejected = () =>
       redirect(
-        "/?login=failed" + (game ? "&game=" + game : "") + "#profile",
+        "/?login=failed" +
+          (legacy ? "&legacy=1" : "") +
+          (game ? "&game=" + game : "") +
+          "#profile",
         cookie("flow", "", 0),
       );
     const response = await fetch(issuer + "/api/education/token", {
@@ -106,7 +108,11 @@ export async function authorize(ctx: Context) {
       await saveAccess(key, { owner: id, name }, "web", age),
     ]);
     return redirect(
-      game ? "/?game=" + game : "/",
+      legacy
+        ? "/?legacy=1" + (game ? "&game=" + game : "")
+        : game
+          ? "/?game=" + game
+          : "/",
       cookie("flow", "", 0),
       cookie("session", key, age),
     );

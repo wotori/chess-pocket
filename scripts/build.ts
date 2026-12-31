@@ -25,6 +25,15 @@ const js = (
     external: ["node:*", "fs", "path", "crypto"],
   })
 ).outputFiles[0].text;
+const redirect = (
+  await build({
+    entryPoints: ["src/redirect.ts"],
+    bundle: true,
+    minify: true,
+    write: false,
+    platform: "browser",
+  })
+).outputFiles[0].text;
 const notices = read("NOTICES", "utf8").replaceAll("--", "—");
 const icon =
   "data:image/svg+xml;base64," + read("src/icon.svg").toString("base64");
@@ -39,7 +48,7 @@ const head = `<!doctype html><html lang="ru"><meta charset="utf-8"><!--${notices
 <b>Chess Pocket</b>Загружаем шахматный архив…
 </div></div>`;
 const html =
-  head +
+  head.replace("<title>", `<script>${redirect}</script><title>`) +
   '<script src="app.js?v=' +
   createHash("sha256").update(js).digest("hex").slice(0, 16) +
   '"></script></html>';

@@ -2,11 +2,12 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { chromium } from "playwright-core";
 import { api } from "../server/api.ts";
-import { origin, type Me } from "../shared/protocol.ts";
+import { type Me } from "../shared/protocol.ts";
+import { origin } from "../shared/domains.ts";
 import { db } from "./fixture.ts";
 
 const local = "http://127.0.0.1:19862";
-const issuer = "https://zhong.wotori.io";
+const issuer = "https://zhong.ekza.io";
 const mirrors = [
   "https://chess-pocket.vercel.app/",
   "https://wotori.github.io/chess-pocket/",
@@ -20,6 +21,7 @@ const files = new Map([
 // Keep both server-side token exchange and browser traffic on loopback.
 const actual = globalThis.fetch;
 let exchanges = 0;
+let mirrorDownloads = 0;
 function zhong(request: Request) {
   const url = new URL(request.url);
   assert.ok(url.origin === issuer || url.origin === local);
@@ -40,6 +42,7 @@ function serve(request: Request) {
   const base = [...mirrors, origin + "/"].find((site) => path.startsWith(site));
   assert.ok(base, "Unexpected browser origin: " + url.origin);
   const file = path.slice(base.length);
+  if (base !== origin + "/" && file === "archive.gz") mirrorDownloads++;
   const type = files.get(file);
   assert.ok(type, "Unexpected asset: " + file);
   return new Response(readFileSync("dist/client/" + (file || "index.html")), {
@@ -90,6 +93,8 @@ try {
   let owner: string | undefined;
   for (const [index, mirror] of mirrors.entries()) {
     await page.goto(mirror);
+    await page.waitForURL(origin + "/");
+    assert.equal(new URL(page.url()).origin, origin);
     await page.locator(".row").nth(1).click();
     const selected = await game.innerText();
     assert.equal(await ply.inputValue(), "0");
@@ -147,6 +152,18 @@ try {
       401,
     );
   }
+  assert.equal(mirrorDownloads, 0);
+  await page.goto(mirrors[1] + "?game=67330&secret=scrubbed#library");
+  await page.waitForURL(origin + "/?game=67330#library");
+  await page.locator(".row.chosen").waitFor();
+  assert.equal(
+    await login.getAttribute("href"),
+    origin + "/api/login?game=67330",
+  );
+  await page.goto(mirrors[0] + "?legacy=1");
+  await page.locator(".row").first().waitFor();
+  assert.equal(page.url(), mirrors[0] + "?legacy=1");
+  assert.equal(mirrorDownloads, 1);
   console.log(
     "PASS Vercel + GitHub Pages → Zhong → shared Chess Pocket profile",
   );

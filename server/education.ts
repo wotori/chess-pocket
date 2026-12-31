@@ -1,3 +1,4 @@
+import { issuer } from "../shared/domains.ts";
 import type { Context } from "./context.ts";
 
 // This credential is issued by Learn Chinese for a single profile. Never expose
@@ -23,7 +24,7 @@ export async function publish(ctx: Context, owner: string, changed: boolean) {
     "SELECT game FROM favorite WHERE owner=? ORDER BY game",
     owner,
   ).all<{ game: number }>();
-  const response = await fetch("https://zhong.wotori.io/api/education/chess", {
+  const response = await fetch(issuer + "/api/education/chess", {
     method: "POST",
     redirect: "error",
     signal: AbortSignal.timeout(6000),

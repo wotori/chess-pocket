@@ -1,5 +1,3 @@
-export const origin =
-  "https://chess-archive-wotori.spry-acorn-7841.chatgpt.site";
 export interface Progress {
   game: number;
   ply: number;

@@ -1,5 +1,5 @@
 import { publish } from "./education.ts";
-import { origin } from "../shared/protocol.ts";
+import { origin, previousOrigin } from "../shared/domains.ts";
 import { context, fail, type Database } from "./context.ts";
 import { authorize, authenticate } from "./routes/auth.ts";
 import { devices, pairDevice } from "./routes/devices.ts";
@@ -11,12 +11,12 @@ export async function api(
 ) {
   const ctx = context(request, db);
   const { url, path, get } = ctx;
-  if (url.origin !== origin) return fail(403);
+  if (url.origin !== origin && url.origin !== previousOrigin) return fail(403);
   if (!get && request.method !== "POST") return fail(405);
   const login = await authorize(ctx);
   if (login) return login;
   const device = path.startsWith("/api/device/");
-  if (!get && !device && request.headers.get("Origin") !== origin)
+  if (!get && !device && request.headers.get("Origin") !== url.origin)
     return fail(403);
   if (
     !get &&

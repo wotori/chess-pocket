@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
-import { origin } from "../shared/protocol.ts";
-import { call } from "./fixture.ts";
+import { origin, previousOrigin, movedPage } from "../shared/domains.ts";
+import worker from "../server/worker.ts";
+import { call, db } from "./fixture.ts";
 const cookie = (r: Response) => r.headers.getSetCookie().at(-1)!.split(";")[0];
 async function login(query: string, destination: string) {
   const start = await call("login" + query);
@@ -10,7 +11,7 @@ async function login(query: string, destination: string) {
   );
   const auth = new URL(start.headers.get("location")!);
   const params = auth.searchParams;
-  assert.equal(auth.origin, "https://zhong.wotori.io");
+  assert.equal(auth.origin, "https://zhong.ekza.io");
   assert.equal(
     params.get("redirect_uri"),
     origin + "/api/auth/callback/education",
@@ -46,6 +47,72 @@ async function login(query: string, destination: string) {
   const Cookie = cookie(r);
   const { session } = await (await call("me", { Cookie })).json();
   return { Cookie, "X-Session": session };
+}
+// Only old public entry pages move. Keep device endpoints and in-flight logins local.
+const legacyRequest = (path: string, init?: RequestInit) =>
+  worker.fetch(new Request(previousOrigin + path, init), { DB: db });
+for (const host of [
+  previousOrigin + "/",
+  "https://chess-pocket.vercel.app/",
+  "https://chess.wotori.io/",
+  "https://wotori.github.io/chess-pocket/",
+]) {
+  assert.equal(
+    movedPage(new URL(host + "index.html?game=54&token=untrusted#library")),
+    origin + "/?game=54#library",
+  );
+  assert.equal(movedPage(new URL(host + "?legacy=1")), null);
+  assert.equal(
+    movedPage(new URL(host + "?game=0&next=//example.org#other")),
+    origin + "/",
+  );
+}
+for (const url of [
+  origin,
+  "https://wotori.github.io/other/",
+  "https://example.org/",
+  previousOrigin + "/api/me",
+]) {
+  assert.equal(movedPage(new URL(url)), null);
+}
+const moved = await legacyRequest("/?game=54&token=untrusted");
+assert.equal(moved.status, 307);
+assert.equal(moved.headers.get("location"), origin + "/?game=54");
+assert.match(moved.headers.get("cache-control")!, /no-store/);
+const oldStart = await legacyRequest("/api/login?game=54&next=//example.org");
+assert.equal(oldStart.headers.get("location"), origin + "/api/login?game=54");
+assert.equal(oldStart.headers.has("set-cookie"), false);
+assert.equal(
+  (await worker.fetch(new Request("https://example.org/api/login"), { DB: db }))
+    .status,
+  403,
+);
+const realFetch = global.fetch;
+try {
+  const state = "s".repeat(43);
+  const oldCallback = "/api/auth/callback/education";
+  let callback = "";
+  global.fetch = async (_, options) => {
+    callback = JSON.parse(String(options?.body)).redirect_uri;
+    return Response.json({ id: crypto.randomUUID(), name: "Returning" });
+  };
+  const oldDone = await legacyRequest(
+    oldCallback + "?code=" + "c".repeat(43) + "&state=" + state,
+    {
+      headers: {
+        Cookie: "__Host-flow=" + state + "." + "v".repeat(43) + ".54",
+      },
+    },
+  );
+  assert.equal(callback, previousOrigin + oldCallback);
+  assert.equal(oldDone.headers.get("location"), "/?legacy=1&game=54");
+  assert.equal(
+    (await legacyRequest("/api/me", { headers: { Cookie: cookie(oldDone) } }))
+      .status,
+    200,
+  );
+} finally {
+  global.fetch = realFetch;
 }
 const a = await login("?game=79921&next=https://example.org", "/?game=79921"),
   b = await login("?game=%2F%2Fexample.org&next=//example.org", "/");
@@ -92,6 +159,20 @@ const { token } = await (await call("device/pair", {}, pair)).json();
 assert.equal((await call("device/pair", {}, pair)).status, 401);
 const device = { Authorization: "Bearer " + token };
 assert.equal((await call("me", device)).status, 401);
+assert.equal(
+  (await legacyRequest("/api/device/latest", { headers: device })).status,
+  200,
+);
+assert.equal(
+  (
+    await legacyRequest("/api/study", {
+      method: "POST",
+      headers: { ...a, Origin: origin, "Content-Type": "application/json" },
+      body: JSON.stringify(save),
+    })
+  ).status,
+  403,
+);
 const last = await (await call("device/latest", device)).json();
 assert.equal(last.ply, 1);
 assert.equal(
